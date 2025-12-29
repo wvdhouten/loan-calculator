@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Loan Calculator</title>
+    <style>
+      :root {
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial;
+        color: #111;
+      }
+      body {
+        max-width: 980px;
+        margin: 32px auto;
+        padding: 16px;
+      }
+      h1 {
+        margin: 0 0 16px 0;
+        font-size: 1.4rem;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: 1fr 1fr;
+        align-items: end;
+      }
+      label {
+        font-size: 0.9rem;
+        display: block;
+        margin-bottom: 4px;
+      }
+      input[type="number"],
+      select,
+      input[type="month"] {
+        width: 100%;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      .inline {
+        display: flex;
+        gap: 8px;
+      }
+      .inline select {
+        flex: 0 0 110px;
+      }
+      button {
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      .results {
+        margin-top: 18px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .card {
+        border: 1px solid #ddd;
+        padding: 12px;
+        border-radius: 6px;
+        min-width: 160px;
+        background: #fafafa;
+      }
+      .card .value {
+        font-weight: 700;
+        font-size: 1.1rem;
+        margin-top: 6px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 18px;
+        font-size: 0.95rem;
+      }
+      th,
+      td {
+        padding: 8px 6px;
+        border: 1px solid #eee;
+        text-align: right;
+      }
+      th {
+        background: #f4f4f4;
+        text-align: center;
+        font-weight: 600;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: center;
+      }
+      .controls {
+        grid-column: span 2;
+        display: flex;
+        gap: 8px;
+      }
+      .lumps {
+        grid-column: span 2;
+        border: 1px dashed #ddd;
+        padding: 10px;
+        border-radius: 6px;
+        background: #fff;
+      }
+      .lump-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .lump-row input[type="month"] {
+        flex: 0 0 160px;
+      }
+      .lump-row input[type="number"] {
+        width: 140px;
+      }
+      .lump-row button.remove {
+        padding: 6px 8px;
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+        border-radius: 4px;
+      }
+      @media (max-width: 600px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .controls {
+          grid-column: auto;
+        }
+        .lump-row {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .lump-row input[type="month"],
+        .lump-row input[type="number"] {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Loan Calculator</h1>
+
+    <form id="loanForm" class="grid" onsubmit="return false;">
+      <div>
+        <label for="amount">Loan amount</label>
+        <input
+          id="amount"
+          type="number"
+          step="0.01"
+          min="0"
+          value="25000"
+          required
+        />
+      </div>
+
+      <div>
+        <label for="months">Loan duration (months)</label>
+        <input
+          id="months"
+          type="number"
+          step="1"
+          min="1"
+          value="360"
+          required
+        />
+      </div>
+
+      <div>
+        <label for="rate">Annual interest rate (%)</label>
+        <input
+          id="rate"
+          type="number"
+          step="0.01"
+          min="0"
+          value="5.5"
+          required
+        />
+      </div>
+
+      <div>
+        <label for="startDate">Start date</label>
+        <input id="startDate" type="month" />
+      </div>
+
+      <div>
+        <label for="initialFeeAmount">Initial fee (fixed or % of loan)</label>
+        <div class="inline">
+          <select id="initialFeeType" aria-label="Initial fee type">
+            <option value="fixed">Fixed</option>
+            <option value="percent">Percent</option>
+          </select>
+          <input
+            id="initialFeeAmount"
+            type="number"
+            step="0.01"
+            min="0"
+            value="0"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="monthlyFeeAmount"
+          >Monthly fee (fixed or % of monthly payment)</label
+        >
+        <div class="inline">
+          <select id="monthlyFeeType" aria-label="Monthly fee type">
+            <option value="fixed">Fixed</option>
+            <option value="percent">Percent</option>
+          </select>
+          <input
+            id="monthlyFeeAmount"
+            type="number"
+            step="0.01"
+            min="0"
+            value="0"
+          />
+        </div>
+      </div>
+
+      <div class="lumps">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+          "
+        >
+          <strong>Additional lump-sum payments</strong>
+          <div>
+            <button id="addLump" type="button">Add lump payment</button>
+            <button id="clearLumps" type="button" style="margin-left: 8px">
+              Clear lumps
+            </button>
+          </div>
+        </div>
+        <div id="lumpList"></div>
+        <div style="font-size: 0.85rem; color: #555">
+          Lump payments are applied on the month indicated and reduce principal
+          for subsequent interest calculations.
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="calculate" type="button">Calculate</button>
+        <button id="clear" type="button">Clear table</button>
+      </div>
+    </form>
+
+    <div class="results" id="summary" aria-live="polite" style="display: none">
+      <div class="card">
+        <div>Loan amount</div>
+        <div class="value" id="totalPaid">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Duration (months)</div>
+        <div class="value" id="duration">0</div>
+      </div>
+
+      <div class="card">
+        <div>Monthly payment</div>
+        <div class="value" id="monthlyPayment">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Total paid</div>
+        <div class="value" id="totalPaid">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Total interest</div>
+        <div class="value" id="totalInterest">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Initial fee</div>
+        <div class="value" id="initialFee">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Monthly fee</div>
+        <div class="value" id="monthlyFee">0.00</div>
+      </div>
+
+      <div class="card">
+        <div>Interest rate</div>
+        <div class="value" id="interestRate">0.00%</div>
+      </div>
+
+      <div class="card">
+        <div>Effective annual rate</div>
+        <div class="value" id="effectiveRate">0.00%</div>
+      </div>
+
+      <script>
+        (function () {
+          const rateEl = document.getElementById("rate");
+          const effEl = document.getElementById("effectiveRate");
+          function updateEffective() {
+            const nominal = Math.max(0, Number(rateEl.value) || 0) / 100;
+            const monthly = nominal / 12;
+            const eff = Math.pow(1 + monthly, 12) - 1;
+            effEl.textContent = isFinite(eff)
+              ? eff.toLocaleString(undefined, {
+                  style: "percent",
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })
+              : "0.00%";
+          }
+          rateEl.addEventListener("input", updateEffective);
+          const calcBtn = document.getElementById("calculate");
+          if (calcBtn) calcBtn.addEventListener("click", updateEffective);
+          updateEffective();
+        })();
+      </script>
+    </div>
+
+    <div id="tableContainer"></div>
+
+    <script>
+      (function () {
+        const form = document.getElementById("loanForm");
+        const amountEl = document.getElementById("amount");
+        const rateEl = document.getElementById("rate");
+        const monthsEl = document.getElementById("months");
+        const calcBtn = document.getElementById("calculate");
+        const clearBtn = document.getElementById("clear");
+
+        const startDateEl = document.getElementById("startDate");
+
+        const initialFeeTypeEl = document.getElementById("initialFeeType");
+        const initialFeeAmountEl = document.getElementById("initialFeeAmount");
+        const monthlyFeeTypeEl = document.getElementById("monthlyFeeType");
+        const monthlyFeeAmountEl = document.getElementById("monthlyFeeAmount");
+
+        const addLumpBtn = document.getElementById("addLump");
+        const clearLumpsBtn = document.getElementById("clearLumps");
+        const lumpListEl = document.getElementById("lumpList");
+
+        const totalPaidEl = document.getElementById("totalPaid");
+        const totalInterestEl = document.getElementById("totalInterest");
+        const monthlyPaymentEl = document.getElementById("monthlyPayment");
+        const durationEl = document.getElementById("duration");
+        const monthlyFeeEl = document.getElementById("monthlyFee");
+        const initialFeeEl = document.getElementById("initialFee");
+
+        const summaryEl = document.getElementById("summary");
+        const tableContainer = document.getElementById("tableContainer");
+
+        function fmt(value) {
+          return Number(value).toLocaleString(undefined, {
+            style: "currency",
+            currency: "USD",
+            maximumFractionDigits: 2,
+          });
+        }
+
+        function createLumpRow(date, amount) {
+          const row = document.createElement("div");
+          row.className = "lump-row";
+          const dateInput = document.createElement("input");
+          dateInput.type = "month";
+          dateInput.value = date || "";
+          const amtInput = document.createElement("input");
+          amtInput.type = "number";
+          amtInput.step = "0.01";
+          amtInput.min = "0";
+          amtInput.placeholder = "Amount";
+          amtInput.value = amount != null ? amount : "";
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "remove";
+          removeBtn.textContent = "Remove";
+          removeBtn.addEventListener("click", () => row.remove());
+          row.appendChild(dateInput);
+          row.appendChild(amtInput);
+          row.appendChild(removeBtn);
+          return row;
+        }
+
+        addLumpBtn.addEventListener("click", () => {
+          lumpListEl.appendChild(createLumpRow("", ""));
+        });
+
+        clearLumpsBtn.addEventListener("click", () => {
+          lumpListEl.innerHTML = "";
+        });
+
+        function dateToString(d) {
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, "0");
+
+          return join(d, [{ month: "short" }, { year: "numeric" }], " ");
+          return d.toDateString();
+        }
+
+        function getLumps() {
+          const lumps = [];
+          const rows = lumpListEl.querySelectorAll(".lump-row");
+          rows.forEach((r) => {
+            const inputs = r.querySelectorAll("input");
+            const date = inputs[0].value;
+            const amt = Number(inputs[1].value || 0);
+            if (date && amt > 0) lumps.push({ date, amount: amt });
+          });
+
+          const grouped = {};
+          lumps.forEach((l) => {
+            grouped[l.date] =
+              (grouped[l.date] || 0) + l.amount;
+          });
+
+          return Object.keys(grouped).map((d) => ({
+            date: new Date(d + "T00:00:00"),
+            amount: grouped[d],
+          }));
+        }
+
+        function join(date, options, separator) {
+          function format(option) {
+            let formatter = new Intl.DateTimeFormat("en", option);
+            return formatter.format(date);
+          }
+          return options.map(format).join(separator);
+        }
+
+        // calculate schedule & totals
+        function calculate(
+          amnt,
+          annualRate,
+          months,
+          startDateStr,
+          initialFeeType,
+          initialFeeValue,
+          monthlyFeeType,
+          monthlyFeeValue,
+          lumps
+        ) {
+          const principal = Number(amnt);
+          const n = Math.round(Number(months));
+          if (n <= 0) return null;
+          const r = Math.max(0, Number(annualRate)) / 100 / 12; // monthly rate
+
+          // compute base monthly payment for amortization (without monthly fees)
+          let monthlyPayment;
+          if (r === 0) {
+            monthlyPayment = principal / n;
+          } else {
+            const factor = Math.pow(1 + r, n);
+            monthlyPayment = (principal * r * factor) / (factor - 1);
+          }
+          monthlyPayment = Number(monthlyPayment);
+          const baseMonthlyPayment = monthlyPayment;
+
+          // compute initial fee
+          const initFeeNum = Number(initialFeeValue) || 0;
+          const initialFee =
+            initialFeeType === "percent"
+              ? (principal * initFeeNum) / 100
+              : initFeeNum;
+
+          // compute monthly fee (if percent, percentage of monthly payment)
+          const monthFeeNum = Number(monthlyFeeValue) || 0;
+          const monthlyFeePerMonth =
+            monthlyFeeType === "percent"
+              ? (baseMonthlyPayment * monthFeeNum) / 100
+              : monthFeeNum;
+
+          // prepare lump map keyed by ISO date string (YYYY-MM-DD)
+          const lumpMap = {};
+          (lumps || []).forEach((l) => {
+            if (!l.date) return;
+            lumpMap[dateToString(l.date)] =
+              (lumpMap[dateToString(l.date)] || 0) + Number(l.amount || 0);
+          });
+
+          // start date handling: if missing, use today
+          const startDate = startDateStr
+            ? new Date(startDateStr + "T00:00:00")
+            : new Date();
+
+          let balance = principal;
+          const schedule = [];
+          let totalInterest = 0;
+          let totalPaid = 0;
+
+          for (let i = 1; i <= n; i++) {
+            // compute payment date for this installment
+            const payDate = new Date(startDate.getTime());
+            payDate.setMonth(startDate.getMonth() + i - 1);
+
+            // interest for the month (based on starting balance)
+            const interest = r === 0 ? 0 : balance * r;
+            let principalPayment = baseMonthlyPayment - interest;
+            let paymentForMonth = baseMonthlyPayment;
+
+            // handle case where payment would exceed remaining balance + interest
+            if (principalPayment + 1e-9 >= balance) {
+              // final payment: pay remaining principal + interest
+              principalPayment = balance;
+              paymentForMonth = principalPayment + interest;
+            }
+
+            // apply scheduled payment
+            balance = Math.max(0, balance - principalPayment);
+            totalInterest += interest;
+            totalPaid += paymentForMonth + monthlyFeePerMonth;
+
+            // handle lump payments that fall on this payment date (apply after scheduled payment)
+            const iso = dateToString(payDate);
+            let lumpApplied = 0;
+            console.log("Checking lump for date:", iso, lumpMap);
+            if (lumpMap[iso]) {
+              const lumpAmt = Number(lumpMap[iso]);
+              lumpApplied = Math.min(balance, lumpAmt);
+              balance = Math.max(0, balance - lumpApplied);
+              totalPaid += lumpApplied;
+            }
+
+            schedule.push({
+              paymentNumber: i,
+              date: dateToString(payDate),
+              payment: paymentForMonth + monthlyFeePerMonth + lumpApplied,
+              paymentWithoutFee: paymentForMonth + lumpApplied,
+              principal: principalPayment,
+              interest: interest,
+              fee: monthlyFeePerMonth,
+              lump: lumpApplied,
+              balance: balance,
+            });
+
+            // if loan is paid off early, stop generating further payments
+            if (balance <= 1e-6) break;
+          }
+
+          // include initial fee (paid upfront)
+          totalPaid += initialFee;
+
+          return {
+            monthlyPaymentBase: baseMonthlyPayment,
+            monthlyFeePerMonth,
+            duration: months,
+            monthlyPaymentIncludingFee: baseMonthlyPayment + monthlyFeePerMonth,
+            totalPaid,
+            totalInterest,
+            initialFee,
+            schedule,
+          };
+        }
+
+        function renderResults(result) {
+          if (!result) return;
+          summaryEl.style.display = "";
+          monthlyPaymentEl.textContent = fmt(result.monthlyPaymentIncludingFee);
+          durationEl.textContent = result.duration;
+          monthlyFeeEl.textContent = fmt(result.monthlyFeePerMonth);
+          initialFeeEl.textContent = fmt(result.initialFee);
+          totalPaidEl.textContent = fmt(result.totalPaid);
+          totalInterestEl.textContent = fmt(result.totalInterest);
+
+          const rows = result.schedule
+            .map(
+              (row) => `
+                    <tr>
+                        <td><span style="font-size:0.8rem;color:#666">${
+                          row.paymentNumber
+                        }.</span> ${row.date}</td>
+                        <td>${fmt(row.payment)}</td>
+                        <td>${fmt(row.interest)}</td>
+                        <td>${fmt(row.principal)}</td>
+                        <td>${fmt(row.lump)}</td>
+                        <td>${fmt(row.fee)}</td>
+                        <td>${fmt(row.balance)}</td>
+                    </tr>
+                `
+            )
+            .join("");
+
+          tableContainer.innerHTML = `
+                    <div style="overflow:auto; max-height:520px; border:1px solid #eee; border-radius:6px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>date / #</th>
+                                    <th>Payment</th>
+                                    <th>Interest</th>
+                                    <th>Principal</th>
+                                    <th>Lump</th>
+                                    <th>Fees</th>
+                                    <th>Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+        }
+
+        function doCalculate() {
+          const a = amountEl.value;
+          const r = rateEl.value;
+          const y = monthsEl.value;
+
+          if (!a || !y) return;
+
+          const startDate = startDateEl.value;
+
+          const initialType = initialFeeTypeEl.value;
+          const initialValue = initialFeeAmountEl.value;
+          const monthlyType = monthlyFeeTypeEl.value;
+          const monthlyValue = monthlyFeeAmountEl.value;
+
+          const lumps = getLumps();
+
+          const res = calculate(
+            a,
+            r,
+            y,
+            startDate,
+            initialType,
+            initialValue,
+            monthlyType,
+            monthlyValue,
+            lumps
+          );
+          renderResults(res);
+        }
+
+        calcBtn.addEventListener("click", doCalculate);
+
+        // recalc on Enter key inside inputs
+        [
+          amountEl,
+          rateEl,
+          monthsEl,
+          initialFeeAmountEl,
+          monthlyFeeAmountEl,
+        ].forEach((el) => {
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") doCalculate();
+          });
+        });
+
+        clearBtn.addEventListener("click", () => {
+          tableContainer.innerHTML = "";
+          summaryEl.style.display = "none";
+        });
+
+        // set start date default to today
+        (function setDefaultDate() {
+          const today = new Date();
+          const y = today.getFullYear();
+          const m = String(today.getMonth() + 1).padStart(2, "0");
+          startDateEl.value = `${y}-${m}`;
+        })();
+      })();
+    </script>
+  </body>
+</html>
